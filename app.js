@@ -54,7 +54,7 @@
 
     document.getElementById("stat-total").textContent = bookings.length;
     document.getElementById("stat-today").textContent = bookings.filter(
-      (b) => (b.createdAt || "").slice(0, 10) === todayStr || b.date === todayStr
+      (b) => (b.createdAt || "").slice(0, 10) === todayStr
     ).length;
 
     const uniqueDishes = new Set(bookings.map((b) => b.dish).filter(Boolean));
@@ -62,7 +62,7 @@
 
     const filtered = bookings.filter((b) => {
       if (!query) return true;
-      return [b.name, b.phone, b.email, b.dish, b.date, b.slot]
+      return [b.name, b.phone, b.email, b.dish]
         .filter(Boolean)
         .some((val) => String(val).toLowerCase().includes(query));
     });
@@ -71,7 +71,7 @@
     tbody.innerHTML = "";
 
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#9bb3a8;">لا توجد حجوزات مسجلة حتى الآن.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#9bb3a8;">لا توجد مشاركات مسجلة حتى الآن.</td></tr>`;
       return;
     }
 
@@ -85,7 +85,6 @@
         <td>${escapeHtml(b.email)}</td>
         <td>${escapeHtml(passDisplay)}</td>
         <td>${escapeHtml(b.dish)}</td>
-        <td>${escapeHtml(b.date)} (${escapeHtml(b.slot)})</td>
         <td>${escapeHtml(b.createdAtDisplay || "")}</td>
         <td><button type="button" class="del-btn" data-id="${escapeAttr(b.id)}">حذف</button></td>
       `;
@@ -104,9 +103,10 @@
   function handleRoute() {
     const isAdminHash = window.location.hash.trim().toLowerCase() === "#admin";
     if (!isAdminHash) {
-      if (panels.adminLogin && panels.adminLogin.classList.contains("active-panel")) {
-        showStep(1);
-      } else if (panels.adminDash && panels.adminDash.classList.contains("active-panel")) {
+      if (
+        (panels.adminLogin && panels.adminLogin.classList.contains("active-panel")) ||
+        (panels.adminDash && panels.adminDash.classList.contains("active-panel"))
+      ) {
         showStep(1);
       }
       return;
@@ -133,7 +133,6 @@
     return String(str || "").replace(/"/g, "&quot;");
   }
 
-  // أزرار التنقل بين الخطوات
   stepButtons.forEach((btn) => {
     btn.addEventListener("click", () => showStep(btn.dataset.step));
   });
@@ -142,7 +141,6 @@
   document.getElementById("back-to-info-btn").addEventListener("click", () => showStep(1));
   document.getElementById("new-booking-btn").addEventListener("click", () => showStep(2));
 
-  // إظهار وإخفاء كلمة المرور
   document.querySelectorAll(".toggle-pass").forEach((btn) => {
     btn.addEventListener("click", () => {
       const input = document.getElementById(btn.dataset.target);
@@ -152,7 +150,6 @@
     });
   });
 
-  // إرسال نموذج الحجز
   document.getElementById("booking-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const now = new Date();
@@ -163,8 +160,6 @@
       email: document.getElementById("b-email").value.trim(),
       password: document.getElementById("b-password").value,
       dish: document.getElementById("b-dish").value,
-      slot: document.getElementById("b-slot").value,
-      date: document.getElementById("b-date").value,
       createdAt: now.toISOString(),
       createdAtDisplay: now.toLocaleString("ar-JO")
     };
@@ -176,7 +171,6 @@
     showStep(3);
   });
 
-  // تسجيل دخول المدير بالاسم والرقم والإيميل وكلمة المرور
   document.getElementById("admin-login-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const creds = cfg.adminCredentials || {};
@@ -219,9 +213,9 @@
 
   document.getElementById("export-csv-btn").addEventListener("click", () => {
     const bookings = getBookings();
-    const headers = ["الاسم الكامل", "الرقم", "البريد الإلكتروني", "كلمة المرور", "الصنف", "الفترة", "التاريخ", "تاريخ الإدخال"];
+    const headers = ["الاسم الكامل", "الرقم", "البريد الإلكتروني", "كلمة المرور", "مجال الدعم", "تاريخ الإدخال"];
     const rows = bookings.map((b) => [
-      b.name, b.phone, b.email, b.password, b.dish, b.slot, b.date, b.createdAtDisplay
+      b.name, b.phone, b.email, b.password, b.dish, b.createdAtDisplay
     ]);
     const csvContent = "\uFEFF" + [headers, ...rows]
       .map((r) => r.map((cell) => `"${String(cell || "").replace(/"/g, '""')}"`).join(","))
@@ -231,7 +225,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "mqlwbh_nshama_bookings.csv";
+    a.download = "palestine_support_submissions.csv";
     a.click();
     URL.revokeObjectURL(url);
   });
