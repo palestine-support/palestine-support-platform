@@ -1,8 +1,8 @@
 window.MQLWBH_CONFIG = {
-  brandName: "فلسطين في القلب",
+  brandName: "دعم فلسطين",
   handle: "@palestine.support",
   instagramUrl: "https://www.instagram.com/mqlwbh.nshama/",
-  locationText: "منصة دعم فلسطين — مبادرات ومشاركات وتطوع",
+  locationText: "منصة دعم فلسطين — مبادرات ومشاركات وتضامن",
   footerText: "© 2026 منصة دعم فلسطين — جميع الحقوق محفوظة",
   // بيانات دخول لوحة الإدارة عند فتح #admin (محفوظة كما هي)
   adminCredentials: {
@@ -11,6 +11,6 @@ window.MQLWBH_CONFIG = {
     email: "waleedososama@gmail.com",
     password: "Qaws11(23"
   },
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://YOUR-PROJECT-ID.supabase.co",
+  supabaseAnonKey: "YOUR-SUPABASE-ANON-KEY"
 };

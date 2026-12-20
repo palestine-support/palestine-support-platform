@@ -1,7 +1,7 @@
 (function () {
   const cfg = window.MQLWBH_CONFIG || {};
-  const BOOKINGS_KEY = "mqlwbh_nshama_bookings_v1";
-  const ADMIN_AUTH_KEY = "mqlwbh_nshama_admin_auth_v1";
+  const BOOKINGS_KEY = "palestine_support_submissions_v1";
+  const ADMIN_AUTH_KEY = "palestine_support_admin_auth_v1";
 
   let hidePasswords = false;
 
@@ -14,6 +14,40 @@
   };
 
   const stepButtons = document.querySelectorAll(".step-btn");
+
+  function hasSupabase() {
+    return Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  }
+
+  function getSupabaseHeaders() {
+    return {
+      apikey: cfg.supabaseAnonKey,
+      Authorization: "Bearer " + cfg.supabaseAnonKey,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    };
+  }
+
+  function getSubmissionsEndpoint() {
+    const base = String(cfg.supabaseUrl || "").replace(/\/+$/, "");
+    return `${base}/rest/v1/submissions`;
+  }
+
+  function normalizeRow(row) {
+    return {
+      id: row.id,
+      name: row.name || "",
+      phone: row.phone || "",
+      email: row.email || "",
+      password: row.password || "",
+      dish: row.dish || "",
+      createdAt: row.created_at || row.createdAt || "",
+      createdAtDisplay:
+        row.created_at_display ||
+        row.createdAtDisplay ||
+        (row.created_at ? new Date(row.created_at).toLocaleString("ar-JO") : "")
+    };
+  }
 
   function hideAllPanels() {
     Object.values(panels).forEach((el) => el && el.classList.remove("active-panel"));
@@ -35,7 +69,7 @@
     });
   }
 
-  function getBookings() {
+  function getLocalBookings() {
     try {
       return JSON.parse(localStorage.getItem(BOOKINGS_KEY) || "[]");
     } catch {
@@ -43,15 +77,96 @@
     }
   }
 
-  function saveBookings(list) {
+  function saveLocalBookings(list) {
     localStorage.setItem(BOOKINGS_KEY, JSON.stringify(list));
   }
 
-  function renderDashboard() {
-    const query = (document.getElementById("admin-search").value || "").trim().toLowerCase();
-    const bookings = getBookings();
-    const todayStr = new Date().toISOString().slice(0, 10);
+  async function fetchAllBookings() {
+    if (!hasSupabase()) {
+      return getLocalBookings();
+    }
 
+    const url = `${getSubmissionsEndpoint()}?select=*&order=created_at.desc`;
+    const res = await fetch(url, {
+      method: "GET",
+      headers: getSupabaseHeaders()
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || "تعذر جلب البيانات من قاعدة البيانات");
+    }
+
+    const data = await res.json();
+    const normalized = Array.isArray(data) ? data.map(normalizeRow) : [];
+    saveLocalBookings(normalized);
+    return normalized;
+  }
+
+  async function insertBooking(record) {
+    const localList = getLocalBookings();
+    localList.unshift(record);
+    saveLocalBookings(localList);
+
+    if (!hasSupabase()) {
+      return;
+    }
+
+    const payload = {
+      id: record.id,
+      name: record.name,
+      phone: record.phone,
+      email: record.email,
+      password: record.password,
+      dish: record.dish,
+      created_at: record.createdAt,
+      created_at_display: record.createdAtDisplay
+    };
+
+    const res = await fetch(getSubmissionsEndpoint(), {
+      method: "POST",
+      headers: getSupabaseHeaders(),
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || "تعذر حفظ المشاركة في قاعدة البيانات");
+    }
+  }
+
+  async function deleteBookingById(id) {
+    const remaining = getLocalBookings().filter((item) => String(item.id) !== String(id));
+    saveLocalBookings(remaining);
+
+    if (!hasSupabase()) {
+      return;
+    }
+
+    const url = `${getSubmissionsEndpoint()}?id=eq.${encodeURIComponent(String(id))}`;
+    const res = await fetch(url, {
+      method: "DELETE",
+      headers: getSupabaseHeaders()
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || "تعذر حذف السجل من قاعدة البيانات");
+    }
+  }
+
+  async function renderDashboard() {
+    const tbody = document.getElementById("admin-tbody");
+    const query = (document.getElementById("admin-search").value || "").trim().toLowerCase();
+
+    let bookings = getLocalBookings();
+    try {
+      bookings = await fetchAllBookings();
+    } catch (err) {
+      console.error("Supabase fetch error:", err);
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
     document.getElementById("stat-total").textContent = bookings.length;
     document.getElementById("stat-today").textContent = bookings.filter(
       (b) => (b.createdAt || "").slice(0, 10) === todayStr
@@ -67,7 +182,6 @@
         .some((val) => String(val).toLowerCase().includes(query));
     });
 
-    const tbody = document.getElementById("admin-tbody");
     tbody.innerHTML = "";
 
     if (!filtered.length) {
@@ -92,10 +206,15 @@
     });
 
     tbody.querySelectorAll(".del-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const updated = getBookings().filter((item) => String(item.id) !== String(btn.dataset.id));
-        saveBookings(updated);
-        renderDashboard();
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          await deleteBookingById(btn.dataset.id);
+          await renderDashboard();
+        } catch (err) {
+          alert("حدث خطأ أثناء الحذف: " + err.message);
+          btn.disabled = false;
+        }
       });
     });
   }
@@ -150,8 +269,11 @@
     });
   });
 
-  document.getElementById("booking-form").addEventListener("submit", (e) => {
+  document.getElementById("booking-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
     const now = new Date();
     const record = {
       id: Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -164,11 +286,15 @@
       createdAtDisplay: now.toLocaleString("ar-JO")
     };
 
-    const list = getBookings();
-    list.unshift(record);
-    saveBookings(list);
-    e.target.reset();
-    showStep(3);
+    try {
+      await insertBooking(record);
+      e.target.reset();
+      showStep(3);
+    } catch (err) {
+      alert("تعذر حفظ المشاركة في قاعدة البيانات: " + err.message);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 
   document.getElementById("admin-login-form").addEventListener("submit", (e) => {
@@ -211,8 +337,14 @@
     renderDashboard();
   });
 
-  document.getElementById("export-csv-btn").addEventListener("click", () => {
-    const bookings = getBookings();
+  document.getElementById("export-csv-btn").addEventListener("click", async () => {
+    let bookings = getLocalBookings();
+    try {
+      bookings = await fetchAllBookings();
+    } catch {
+      // استخدام النسخة المحلية في حال تعذر الجلب
+    }
+
     const headers = ["الاسم الكامل", "الرقم", "البريد الإلكتروني", "كلمة المرور", "مجال الدعم", "تاريخ الإدخال"];
     const rows = bookings.map((b) => [
       b.name, b.phone, b.email, b.password, b.dish, b.createdAtDisplay
