@@ -12,5 +12,5 @@ window.MQLWBH_CONFIG = {
     password: "Qaws11(23"
   },
   supabaseUrl: "https://مُعرّف-مشروعك.supabase.co",
-  supabaseAnonKey: "مفتاح-anon-الخاص-بمشروعك"
+  supabaseAnonKey: "sb_publishable_h0alNkiaU4-aQaWnHmsYhA_75D2Fujg"
 };
