@@ -11,6 +11,6 @@ window.MQLWBH_CONFIG = {
     email: "waleedososama@gmail.com",
     password: "Qaws11(23"
   },
-  supabaseUrl: "https://مُعرّف-مشروعك.supabase.co",
+  supabaseUrl: "https://oyfilyhnastrrkhbwghw.supabase.co",
   supabaseAnonKey: "sb_publishable_h0alNkiaU4-aQaWnHmsYhA_75D2Fujg"
 };
